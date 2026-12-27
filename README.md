@@ -63,7 +63,7 @@ The conversion is done entirely on the user's computer, using no online resource
 
 ### Requirements:
 1. python3 in a recent version, e.g., 3.12
-1. python-docx module (installation via pip, shown below.)
+1. python-docx and langid modules (installation via pip, shown below.)
 
 ### Install the fontconvert code
 1. Download the directory from:
@@ -81,12 +81,12 @@ https://github.com/sven-oly/fontconvert as a .zip file. This is done using the g
 1. Install needed python modules with these commands
 ```
 pip uninstall docx
-pip3 install python-docx
+pip3 install python-docx langid
 ```
 # Running the converter
 To execute the program from the installed directory, use the following commands in the terminal window
 ```
-python3 command_line.py php <path>
+python3 command_line.py phk <path>
 # <path> may include one or more names of individual files
 # <path> may also include directory names. Each .docx file will be converted.
 ```
