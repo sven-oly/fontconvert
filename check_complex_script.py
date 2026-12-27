@@ -119,7 +119,8 @@ def checkComplex(lang, input_path, document=None, save_doc=False):
         for cell in row.cells:
           paragraphs = cell.paragraphs
           for para in paragraphs:
-              fix_paragraph_runs(para)
+              fix_paragraph_runs(para, user_cs_font_name=user_cs_font_name,
+                                 user_cs_font_size=user_cs_font_size)
 
     if save_doc:
         new_doc_name  = input_path.replace('_Unicode', '_UnicodeFixed')
