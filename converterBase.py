@@ -6,6 +6,7 @@ from __future__ import absolute_import, division, print_function
 
 from collections import defaultdict
 
+from docx.oxml.ns import qn
 import langid  # For identifying language of text
 import logging
 import os
@@ -102,6 +103,7 @@ class ConverterBase:
         self.debug = False  # False
         self.lower_mode = True
         self.sentence_mode = False
+        self.handle_sentences = False
 
         # Recording information on the document details
         # Word frequency of the converted words
@@ -265,14 +267,14 @@ class ConverterBase:
         logger.debug('processing paragraph runs text "%s"', p.text)
         if self.debug:
             print('converterBase processParagraphRuns (%s) text: "%s"' % (self.lang_code, p.text))
-        if not p.text:
-            # Nothing to process
-            logger.debug('converterBase processParagraphRuns - NO TEXT')
+        # Empty runs can still carry a legacy font.
+        runs = p.runs
+        if not runs:
             return
 
         # Check on the language of the paragraph. May not convert.
         # Disabled
-        if self.detectLang:
+        if self.detectLang and p.text:
             detected = self.lang_detector.classify(p.text.strip())
             logger.debug('processing paragraph detected lang: "%s"', detected)
             if self.debug:
@@ -282,7 +284,7 @@ class ConverterBase:
                 print('IGNORING detected lang %s in %s' % (detected, p.text))
                 return
 
-        for run in p.runs:
+        for run in runs:
             try:
                 text_to_convert = run.text
                 scriptIndex = 0
@@ -303,11 +305,12 @@ class ConverterBase:
                     new_text = self.convertText(text_to_convert, None, scriptIndex, inputFont=font_name)
                 except BaseException as error:
                     logging.error('p.text failure in convertText: %s for text %s' % (error, p.text))
+                    continue
                 if self.debug:
                     print('converterBase in runs (%s) result: "%s"', (new_text))
 
-                # Replace font in empty regions, too!
-                if run.text == '' or new_text != run.text:
+                target_font = self.get_substitute_font_for(font_name)
+                if new_text != text_to_convert:
                     try:
                         # Special processing for some types of runs
                         new_text = self.special_run_handling(new_text)
@@ -320,13 +323,22 @@ class ConverterBase:
                     run.text = new_text
                     logger.debug('processing paragraph runs: NEW TEXT: "%s"', p.text)
 
-                    run.font.name = self.unicodeFont
                     try:
                         new_font_size = int(run.font.size * self.font_resize_factor)
                         run.font.size = new_font_size
                     except TypeError:
                         # There may be no associated font
                         pass
+
+                elif text_to_convert and not target_font:
+                    continue
+
+                # Punctuation may need a new font even when its text is unchanged.
+                # python-docx sets only ASCII and hAnsi, so set the complex-script
+                # font explicitly to avoid retaining the legacy font in Word.
+                target_font = target_font or self.unicodeFont
+                run.font.name = target_font
+                run.element.rPr.rFonts.set(qn('w:cs'), target_font)
             except ValueError as error:
                 print('ValueError %s with p.text: %s' % (error, p.text))
                 continue
@@ -334,7 +346,7 @@ class ConverterBase:
         # Check on the font for the full paragraph
         try:
             self.FONTS_TO_CONVERT.index(p.style.font.name)
-            p.style.font.name = self.unicodeFont
+            p.style.font.name = self.get_substitute_font_for(p.style.font.name) or self.unicodeFont
         except ValueError:
             pass
 
@@ -423,10 +435,7 @@ class ConverterBase:
         return self.font_substitution_options
 
     def get_substitute_font_for(self, old_font):
-        if old_font in self.font_substitution:
-            return self.font_substitution[old_font]
-        else:
-            return None
+        return getattr(self, 'font_substitution', {}).get(old_font)
 
     def set_substitute_font(self, old_font, new_font):
             self.font_substitution[old_font] = new_font

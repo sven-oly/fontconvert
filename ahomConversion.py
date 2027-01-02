@@ -405,13 +405,10 @@ class AhomConverter(ConverterBase):
                          default_output_font=defaultOutputFont)
 
         self.font_substitution_options = {
-            'Ahom': ['Noto Serif Ahom'],
-            'Ahom Manuscript': ['Noto Serif Ahom'],
+            'Ahom': ['Noto Serif Ahom', 'AhomUnicode'],
+            'Ahom Manuscript': ['Noto Serif Ahom', 'AhomUnicode'],
         }
-        self.font_substitution = {
-            'Ahom': 'Noto Serif Ahom',
-            'Ahom Manuscript': 'Noto Serif Ahom',
-        }
+        self.font_substitution = dict.fromkeys(self.font_substitution_options, newFont or defaultOutputFont)
 
         self.thisDefaultOutputFont = defaultOutputFont
         self.OUTPUT_FONTS = [self.thisDefaultOutputFont]

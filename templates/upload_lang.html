@@ -113,8 +113,7 @@
         {% if value != none %}
           {% for possible_font in value|list %}
             <option id="sub_fonts_{{key}}_{{possible_font}}"
-              {% if possible_font != key %}selected{% endif %}value="{{possible_font}}">{{possible_font}}
-        </option>
+                    value="{{possible_font}}">{{possible_font}}</option>
           {% endfor %}
         {% else %}
           NONE for {{key}}
