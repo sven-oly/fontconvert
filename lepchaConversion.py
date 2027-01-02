@@ -480,9 +480,7 @@ class lepchaConverter(ConverterBase):
             'Munsalong': ['Mingzat'],
             'JG Lepcha': ['Noto Sans Lepcha', 'Mingzat'],
         }
-        self.font_substitution = {}
-        for key in self.font_substitution_options:
-            self.font_substitution[key] = self.font_substitution_options[key][0]
+        self.font_substitution = dict.fromkeys(self.font_substitution_options, defaultOutputFont)
         if self.debug:
             print('!! %s: font_substitution_options: %s' % (self.lang_code, self.font_substitution_options))
             print('!! %s: font_substitution: %s' % (self.lang_code, self.font_substitution))

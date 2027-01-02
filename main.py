@@ -53,13 +53,14 @@ logger = logging.getLogger('main')
 logger.setLevel(logging.INFO)
 
 
-# Dictionary of the converters by language code
-converters = {}
-converters['ff'] = adlamConversion.AdlamConverter()
-converters['aho'] = ahomConversion.AhomConverter()
-converters['phk'] = phkConversion.PhakeConverter()
-converters['men'] = mendeConverter.MendeConverter()
-converters['lep'] = lepchaConversion.lepchaConverter()
+# Font choices and other conversion settings belong to one request.
+converter_classes = {
+    'ff': adlamConversion.AdlamConverter,
+    'aho': ahomConversion.AhomConverter,
+    'phk': phkConversion.PhakeConverter,
+    'men': mendeConverter.MendeConverter,
+    'lep': lepchaConversion.lepchaConverter,
+}
 
 lang_names_from_codes = {
     'ff': 'Poular',
@@ -151,7 +152,7 @@ def uploadLang():
         lang_name = '??'
 
     # Get as much information as possible from the converter itself.
-    converter = converters[lang]
+    converter = converter_classes[lang]()
     logger.debug('CONVERTER: %s' % converter)
     unicode_font_list = []
     try:
@@ -312,12 +313,10 @@ def upload_file():
     
     if request.method: # anything should work!  == 'POST':
         formData = request.form.to_dict()
-        unicode_font = None
         if 'ConvertToUnicode' in formData:
             logger.debug('ConvertToUnicode')
             convertDoc = True
             get_doc_info = False
-        logger.debug('DEBUG: unicode_font= %s', unicode_font)
         try:
             taskId = int(formData['taskId'])
         except:
@@ -370,7 +369,7 @@ def upload_file():
 
         if extension == '.xlsx':
             cell_ranges = request.args.get('spreadsheet_region', None)
-            converter = converters[lang]
+            converter = converter_classes[lang]()
             out_file_name = converter.get_outfile_name(inputFileName)  # Temporary
             debug_output = True
             processor = convertXls.convertWorkbook(inputFileName, out_file_name, converter, debug_output, cell_ranges=cell_ranges)
@@ -420,26 +419,24 @@ def upload_file():
 
 
             # Call conversions on the document.
-            langConverter = None
             logger.debug('LANG = %s', lang_code)
-            font_substitutions = None
-            try:
-                langConverter = converters[lang_code]
-                font_substitutions = langConverter.get_substitute_fonts()
-                logger.debug('FONT SUBSTITUTIONS: %s', font_substitutions)
-            except KeyError:
-                langConverter = None
+            if lang_code not in converter_classes:
                 return render_template('unsupported_lang_code.html',
                                        lang_code=lang_code,
-                                       supported_lang_codes= converts.keys()
+                                       supported_lang_codes=converter_classes.keys()
                                        )
 
+            langConverter = converter_classes[lang_code]()
+            font_substitutions = langConverter.get_substitute_fonts()
             # langConverter.lang_detector = langid.langid
             langConverter.ignoreLangs = ['en', 'fr']  # Not converted
 
-            for key in font_substitutions:
-                logger.debug('Set substitute font %s --> %s', key, unicode_font)
-                langConverter.set_substitute_font(key, unicode_font)
+            # The first option is the default shown by the upload form.
+            for old_font, options in font_substitutions.items():
+                if options:
+                    choice = font_sub_data.get(old_font, selected_unicode_font)
+                    langConverter.set_substitute_font(
+                        old_font, choice if choice in options else options[0])
 
             # Other settings
             langConverter.remove_returns_in_block = remove_returns_in_block
@@ -468,13 +465,6 @@ def upload_file():
                                        who=who,
                                        file=inputFileName,
                                        error='Bad langConverter (%s): %s' % (lang_code, err))
-
-            # special case for Phake, etc.
-            logger.debug('lang_code: %s, selected_unicode_font: %s' % (lang_code, selected_unicode_font))
-            for old_font in font_sub_data:
-                new_font = font_sub_data[old_font]
-                logger.debug('Setting substitute_font for %s -> %s', old_font, new_font)
-                langConverter.set_substitute_font(old_font, new_font)
 
             try:
                 docConverter = ConvertDocx(langConverter, documentIn=doc,
@@ -528,7 +518,11 @@ def upload_file():
                 info_stream.write(' %d sections\n' % len(doc.sections))
                 info_stream.write(' %d tables\n' % len(doc.tables))
                 info_stream.write(' fonts found = %s\n' % fontsFound)
-                info_stream.write(' unicodeFont = %s\n' % formData['UnicodeFont'])
+                if selected_unicode_font:
+                    info_stream.write(' unicodeFont = %s\n' % selected_unicode_font)
+                for old_font in font_substitutions:
+                    info_stream.write(' %s -> %s\n' % (
+                        old_font, langConverter.get_substitute_font_for(old_font)))
                 info_stream.seek(0)
 
                 # The zipfile contents
